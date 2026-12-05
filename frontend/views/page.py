@@ -3,7 +3,6 @@ import pandas as pd
 import requests
 import json
 
-
 # _____________________________ Шаг 0. Настройка _____________________________
 
 
@@ -72,20 +71,28 @@ with st.expander('CRUD - операции'):
     record_by_id = {r['id']: r for r in records}
     students_ids = list(record_by_id.keys())
 
-    tab_create, tab_delete, tab_put = st.tabs(
-        ['Создать', 'Удалить', 'Обновление записи']
+    tab_post, tab_delete, tab_put, tab_patch, tab_options = st.tabs(
+        ['POST', 
+         'DELETE', 
+         'PUT',
+         'PATCH',
+         'OPTIONS',
+         ]
     )
-    with tab_create:
+    with tab_post:
         with st.form('Добавить запись (CREATE)'):
 
+            
+            new_id = max(students_ids, default=0) + 1
             name = st.text_input('Имя')
-            course = st.number_input('Курс', 1, 4, 1)
-            math = st.number_input('Математика', 2, 5, 4)
-            computer_science = st.number_input('Программирование', 2, 5, 4)
-            physics = st.number_input('Физика', 2, 5, 4)
+            course = st.number_input('Курс', 1, 4)
+            math = st.number_input('Математика', 2, 5)
+            computer_science = st.number_input('Программирование', 2, 5)
+            physics = st.number_input('Физика', 2, 5)
 
             if st.form_submit_button('POST'):
                 data = {
+                        'id': new_id,
                         'student': name,
                         'course': course,
                         'math': math,
@@ -98,9 +105,10 @@ with st.expander('CRUD - операции'):
                             )
                 
                 st.write(r.status_code)
+                st.write(r.json())
 
                 if not r.status_code == 201:
-                    st.error(r.json)
+                    st.error(r.json())
     with tab_delete:
         with st.form('Удалить запись (DELETE)'):
             target = st.selectbox(
@@ -116,14 +124,12 @@ with st.expander('CRUD - операции'):
                 st.write(r.status_code)
 
     with tab_put:
+        id = st.selectbox(
+                        'Запись для обновления',
+                        students_ids
+                    )
         with st.form('Обновить запись (PUT)'):
-            id = st.selectbox(
-                'Запись для обновления',
-                students_ids
-            )
-
             record = record_by_id[id]
-            
             name = st.text_input('Имя', record['student'])
             course = st.number_input('Курс', 1, 4, record['course'])
             math = st.number_input('Математика', 2, 5, record['math'])
@@ -144,3 +150,63 @@ with st.expander('CRUD - операции'):
                     f'{API_URL}/students/{id}',
                     json=data
                 )
+
+                st.write(r.json())
+
+    with tab_patch:
+        id = st.selectbox(
+                            'Частичное обновление',
+                            students_ids
+                        )
+        with st.form('Частичное обновление (PATCH)'):
+
+            record = record_by_id[id]
+            name = st.text_input('Имя', record['student'])
+            course = st.number_input('Курс', 1, 4, record['course'])
+            math = st.number_input('Математика', 2, 5, record['math'])
+            computer_science = st.number_input('Программирование', 2, 5, record['computer_science'])
+            physics = st.number_input('Физика', 2, 5, record['physics'])
+
+            if st.form_submit_button('PATCH'):
+                data = {}
+                if name != record['student']:
+                    data['student'] = name
+                if course != record['course']: 
+                    data['course'] = course 
+                if math != record['math']: 
+                    data['math'] = math  
+                if computer_science != record['computer_science']: 
+                    data['computer_science'] = computer_science  
+                if physics != record['physics']: 
+                    data['physics'] = physics 
+                if not data:
+                    st.warning('Изменений не обнаружено')
+                else:
+                    st.json(data)
+
+                    r = requests.patch(
+                        f'{API_URL}/students/{id}',
+                        json=data
+                    )
+
+                    st.write(r.json())
+
+    with tab_options:
+
+        endpoint = st.selectbox(
+            'Выберите entpoint',
+            [
+                '/students',
+                '/students/1'
+            ]
+        )
+
+        if st.button('OPTIONS'):
+            r = requests.options(
+                f'{API_URL}{endpoint}'
+            )
+
+            st.write(r.headers)
+            st.write(f'Доступные методы: {r.headers.get("Allow")}')
+
+        

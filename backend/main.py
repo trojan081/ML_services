@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 import pandas as pd
+from pydantic import BaseModel, Field
 
 
 app = FastAPI()
@@ -19,7 +20,7 @@ def health():
 
 # http://127.0.0.1:8000/hello/Artem
 @app.get('/hello/{name}')
-def hello(name: str, scream: bool = False):
+def hello(name: str | int, scream: bool = False) -> dict:
     message = f'Привет, {name}'
     if scream == True:
         message += '!!!!!!!!!!'
@@ -38,6 +39,15 @@ def square(number: int):
 
 
 # _____________________________ Шаг 1. Кастомные данные _____________________________
+
+
+class Student(BaseModel):
+    id: int = Field(ge=1)
+    student: str = Field(min_length=1)
+    course: int = Field(ge=1, le=4)
+    math: int = Field(ge=2, le=5)
+    computer_science: int = Field(ge=2, le=5)
+    physics: int = Field(ge=2, le=5)
 
 
 
@@ -103,17 +113,10 @@ def get_stats():
 
 # http://127.0.0.1:8000/students
 @app.post('/students', status_code=201)
-def create_student(body: dict):
-    record = {
-        'id': len(custom_data) + 1,
-        'student': body.get('student'),
-        'course': body.get('course'),
-        'math': body.get('math'),
-        'computer_science': body.get('computer_science'),
-        'physics': body.get('physics')
-    }
+def create_student(body: Student):
+    record = body.model_dump()
     custom_data.append(record)
-    return {'created': record}
+    return {'created': record, 'msg': 'запись создана'}
 
 # 'student': name,
 # 'course': course,
@@ -123,25 +126,25 @@ def create_student(body: dict):
 
 
 # # Ищем студента по айди
-# def find_student(student_id: int):
-#     for record in custom_data:
-#         if record['id'] == student_id:
-#             return record
+def find_student(student_id: int):
+    for record in custom_data:
+        if record['id'] == student_id:
+            return record
 
 
 # http://127.0.0.1:8000/students
 @app.delete('/students/{student_id}')
 def delete_student(student_id: int):
-    for record in custom_data:
-        if record['id'] == student_id:
-            custom_data.remove(record)
+    record = find_student(student_id)
+    if record:
+        custom_data.remove(record)
 
     return {'message': 'deleted'}
 
 
 @app.put('/students/{student_id}')
 def update_student(student_id: int, body: dict):
-    for record in custom_data:
+    for index, record in enumerate(custom_data):
         if record['id'] == student_id:
             updated_record = {
             'id': student_id,
@@ -152,7 +155,38 @@ def update_student(student_id: int, body: dict):
             'physics': body['physics']
             }
 
-            custom_data[student_id] = updated_record
+            custom_data[index] = updated_record
 
 
             return {'msg': 'updated'}
+
+@app.patch('/students/{student_id}')
+def partial_update_student(student_id: int, body: dict):
+    for record in custom_data:
+        if record['id'] == student_id:
+            for key in list(body.keys()):
+                record[key] = body[key]
+
+            return {'msg': 'updated', 'Обновленная запись': record}
+
+
+@app.options('/students')
+def student_options():
+
+    return Response(
+        status_code=status.HTTP_200_OK,
+        headers={
+            'Allow': 'GET, POST, OPTIONS'
+        }
+    )
+
+
+@app.options('/students/{id}')
+def student_with_id_options():
+
+    return Response(
+        status_code=status.HTTP_200_OK,
+        headers={
+            'Allow': 'GET, PUT, PATCH, OPTIONS'
+        }
+    )
